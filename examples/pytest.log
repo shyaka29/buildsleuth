@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform win32 -- Python 3.12
+collected 3 items
+
+tests/test_parser.py ..F                                                  [100%]
+
+=================================== FAILURES ===================================
+____________________ test_empty_file_returns_no_rows __________________________
+    def test_empty_file_returns_no_rows():
+        rows = parse_csv("name,amount\n")
+>       assert len(rows) == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = len([{'name': '', 'amount': ''}])
+
+tests/test_parser.py:42: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_parser.py::test_empty_file_returns_no_rows - AssertionError
+============================== 1 failed, 2 passed ==============================
+
