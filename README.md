@@ -25,6 +25,8 @@ Get-Content .\artifacts\unit-tests.log | buildsleuth -
 
 The Markdown report groups similar failures and links each finding to its source file and line when available. JSON output contains the same groups for scripts and other tools. SARIF 2.1 output is available for code-scanning consumers. A single `-` input reads from standard input. Use `--fail-on-empty` when a pipeline should fail if the analyzer recognizes no failures.
 
+Run local checks with `python -m unittest discover -s tests -v`. CI checks Python 3.11 through 3.13 and builds a wheel.
+
 ## Current scope
 
 - Plain-text logs and JUnit XML reports
@@ -37,10 +39,10 @@ Try the included examples with `buildsleuth examples/pytest.log` or `buildsleuth
 ## Roadmap
 
 - Add parsers for specific runner formats and improve grouping across different wording
-- Support SARIF and GitHub Actions annotations
+- Improve SARIF path mapping and add GitHub Actions annotations
 - Add configuration for project-specific rules and severity
 - Add a terminal-friendly summary and run-to-run comparison
-- Establish automated quality checks and release packaging
+- Add runner-specific fixture coverage and release packaging
 
 ## Project status
 
@@ -49,3 +51,4 @@ BuildSleuth was started with AI coding assistance. The maintainer should review 
 ## License
 
 No license has been selected yet. Ask the maintainer before redistributing or reusing this code.
+
