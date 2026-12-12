@@ -32,7 +32,10 @@ class Failure:
     @property
     def fingerprint(self) -> str:
         """Stable identifier for grouping equivalent failures across runs."""
-        normalized = re.sub(r"\b\d+\b", "#", self.summary.casefold())
+        normalized = self.summary.casefold()
+        if " - " in normalized and "::" in normalized.split(" - ", 1)[0]:
+            normalized = normalized.split(" - ", 1)[1]
+        normalized = re.sub(r"\b\d+\b", "#", normalized)
         normalized = re.sub(r"\s+", " ", normalized).strip()
         raw = f"{self.category.value}:{normalized}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
@@ -82,9 +85,9 @@ class Analysis:
 
 _RULES: tuple[tuple[Category, re.Pattern[str], str], ...] = (
     (Category.NETWORK, re.compile(r"timed? out|connection reset|name or service not known|temporary failure in name resolution|HTTP Error 5\d\d", re.I), "The runner could not reach a remote service. Check service availability, DNS, and retry policy."),
-    (Category.DEPENDENCY, re.compile(r"module not found|no matching distribution|could not find a version|cannot find module|package .* not found|dependency resolution failed", re.I), "A required package may be missing, unavailable, or pinned incompatibly. Check the lockfile and package index."),
+    (Category.DEPENDENCY, re.compile(r"modulenotfounderror|module not found|no matching distribution|could not find a version|cannot find module|package .* not found|dependency resolution failed", re.I), "A required package may be missing, unavailable, or pinned incompatibly. Check the lockfile and package index."),
     (Category.LINT, re.compile(r"lint|ruff|flake8|eslint|mypy|type error|formatting check|prettier", re.I), "A static analysis or formatting check reported a violation. Open the referenced file and line."),
-    (Category.TEST, re.compile(r"assertionerror|assert .* failed|test failed|tests? failed|expected .* (?:got|received)|failed: .*::", re.I), "A test assertion failed. Compare the expected behavior with the actual value and inspect the test context."),
+    (Category.TEST, re.compile(r"assertionerror|assertion failed|assert .* failed|test failed|tests? failed|expected .* (?:got|received)|failed: .*::", re.I), "A test assertion failed. Compare the expected behavior with the actual value and inspect the test context."),
     (Category.BUILD, re.compile(r"compilation failed|build failed|syntaxerror|fatal error:|error: .* not found|cannot compile", re.I), "The project did not compile or package successfully. Start with the earliest compiler error."),
 )
 
@@ -133,9 +136,9 @@ def analyze_junit(path: Path) -> Analysis:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError) as exc:
         raise ValueError(f"Could not read JUnit XML: {exc}") from exc
-    for case in root.iter("testcase"):
+    for case in (element for element in root.iter() if element.tag.rsplit("}", 1)[-1] == "testcase"):
         test_name = "::".join(part for part in (case.get("classname"), case.get("name")) if part)
-        for node in list(case.findall("failure")) + list(case.findall("error")):
+        for node in (element for element in case if element.tag.rsplit("}", 1)[-1] in {"failure", "error"}):
             message = node.get("message") or (node.text or "").strip().splitlines()[0:1]
             summary = str(message[0] if isinstance(message, list) else message).strip() or "Test reported a failure"
             category, explanation = _classify(summary)
@@ -211,7 +214,11 @@ def render_sarif(analyses: Iterable[Analysis]) -> str:
         }
         if failure.line is not None and not failure.source.startswith("<"):
             try:
-                uri = Path(failure.source).resolve().as_uri()
+                resolved = Path(failure.source).resolve()
+                try:
+                    uri = resolved.relative_to(Path.cwd().resolve()).as_posix()
+                except ValueError:
+                    uri = resolved.as_uri()
             except (OSError, ValueError):
                 uri = failure.source
             result["locations"] = [{"physicalLocation": {
